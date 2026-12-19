@@ -1,0 +1,7 @@
+import { chromium } from 'playwright'
+const browser=await chromium.launch({headless:true,executablePath:'C:/Program Files/Google/Chrome/Application/chrome.exe'})
+const widths=[360,390,768,1024,1440]
+const routes=[['landing','/',null],['login','/login',null],['register','/register',null],['resident','/app','ayesha'],['report','/report','ayesha'],['map','/map','ayesha'],['captain','/app','sara'],['vendor','/app','vendor'],['guardian','/app','admin'],['admin accounts','/admin/accounts','admin']]
+let failures=0
+for(const width of widths){const context=await browser.newContext({viewport:{width,height:900}});for(const [name,path,user] of routes){const page=await context.newPage();await page.goto('http://127.0.0.1:5173/login');await page.evaluate(user=>{localStorage.clear();if(user)localStorage.setItem('mf.user',JSON.stringify(user))},user);const errors=[];page.on('pageerror',e=>errors.push(e.message));await page.goto('http://127.0.0.1:5173'+path,{waitUntil:'domcontentloaded'});await page.waitForTimeout(400);const result=await page.evaluate(()=>({overflow:document.documentElement.scrollWidth>window.innerWidth,title:document.querySelector('h1')?.innerText||'',focusable:!!document.querySelector('a,button,input,select,textarea')}));if(result.overflow||errors.length||!result.title){failures++;console.log('FAIL',width,name,JSON.stringify(result),errors.join(' | '))}else console.log('PASS',width,name);await page.close()}await context.close()}
+await browser.close();if(failures)process.exitCode=1

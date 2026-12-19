@@ -1,0 +1,88 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+:root {
+  --civic-forest: #123D32;
+  --civic-forest-dark: #0D2D25;
+  --civic-emerald: #24765C;
+  --civic-gold: #D4B36B;
+  --civic-soft: #E6F1EB;
+  --civic-bg: #F5F7F4;
+  --civic-card: #FFFFFF;
+  --civic-text: #172B25;
+  --civic-muted: #4C5E56;
+  --civic-border: #DDE5DF;
+  --civic-success: #15803D;
+  --civic-warning: #B45309;
+  --civic-error: #B91C1C;
+}
+
+@layer base {
+  html {
+    font-family: 'Inter', system-ui, -apple-system, sans-serif;
+    color: var(--civic-text);
+    background-color: var(--civic-bg);
+    scroll-behavior: smooth;
+  }
+
+  h1, h2, h3, h4, h5, h6 {
+    font-family: 'Plus Jakarta Sans', system-ui, -apple-system, sans-serif;
+    letter-spacing: -0.02em;
+    color: var(--civic-text);
+  }
+
+  :focus-visible {
+    outline: 2px solid var(--civic-emerald);
+    outline-offset: 2px;
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    html {
+      scroll-behavior: auto;
+    }
+    *, *::before, *::after {
+      animation-duration: 0.01ms !important;
+      animation-iteration-count: 1 !important;
+      transition-duration: 0.01ms !important;
+    }
+  }
+}
+
+@layer utilities {
+  .tabular-nums {
+    font-variant-numeric: tabular-nums;
+  }
+}
+
+/* Leaflet map container overrides for Modern Civic Trust */
+.leaflet-container {
+  font-family: 'Inter', system-ui, -apple-system, sans-serif;
+  z-index: 1;
+}
+
+.leaflet-popup-content-wrapper {
+  border-radius: 12px;
+  box-shadow: 0 10px 25px -5px rgba(18, 61, 50, 0.14);
+  border: 1px solid var(--civic-border);
+}
+
+.leaflet-popup-content {
+  margin: 12px 14px;
+}
+
+/* Custom subtle scrollbars */
+::-webkit-scrollbar {
+  width: 8px;
+  height: 8px;
+}
+::-webkit-scrollbar-track {
+  background: transparent;
+}
+::-webkit-scrollbar-thumb {
+  background: #CFDAD2;
+  border-radius: 9999px;
+}
+::-webkit-scrollbar-thumb:hover {
+  background: #A9BDB0;
+}
