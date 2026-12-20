@@ -40,7 +40,8 @@ def login(payload: LoginIn, response: Response, db: Session = Depends(get_db)):
         value=make_session_cookie_value(user.id),
         max_age=SESSION_MAX_AGE_SECONDS,
         httponly=True,
-        samesite="lax",
+        samesite="none",
+        secure=True,
     )
     return user_out(user)
 
