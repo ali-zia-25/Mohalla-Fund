@@ -111,6 +111,7 @@ class RegisterRequestIn(CamelModel):
     contact_person: Optional[str] = None
     email: EmailStr
     phone: str
+    password: str
     requested_block_id: Optional[str] = None
     household_info: Optional[str] = None
     business_name: Optional[str] = None
