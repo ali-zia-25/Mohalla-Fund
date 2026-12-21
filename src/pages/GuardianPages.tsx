@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { Building2, CheckCircle2, History, Settings, ShieldCheck, UserPlus, Users, XCircle } from 'lucide-react';
+import { Building2, CheckCircle2, History, Loader2, Settings, ShieldCheck, UserPlus, Users, XCircle } from 'lucide-react';
 import { AppShell } from '../components/layout/AppShell';
 import {
   ActivityTimeline,
@@ -205,17 +205,31 @@ export function GuardianUsersPage({ vendorsOnly = false }: { vendorsOnly?: boole
               householdId: u.householdId || '',
               verificationStatus: u.verificationStatus,
             };
+            // A row is "vendor" if its DRAFT role is vendor (so switching the
+            // Role dropdown to Vendor hides Block/Household immediately,
+            // before Save is even clicked).
+            const isVendorRow = d.role === 'vendor';
+
+            // react-query mutations are shared across the whole list, so
+            // `.isPending` alone can't tell us WHICH row is saving — it only
+            // knows a save is in flight somewhere. `.variables` holds the
+            // arguments of the most recent `.mutate()` call, so comparing
+            // its userId to this row's id tells us whether THIS row is the
+            // one currently saving.
+            const isSavingThisRow =
+              assignUser.isPending && assignUser.variables?.userId === u.id;
+
             return (
               <Card key={u.id} className="p-4 sm:p-5">
                 <div className="grid grid-cols-1 lg:grid-cols-12 gap-3 items-end">
-                  <div className="lg:col-span-3 min-w-0">
+                  <div className={`min-w-0 ${isVendorRow ? 'lg:col-span-5' : 'lg:col-span-3'}`}>
                     <p className="text-sm font-bold text-civic-text truncate">{u.name}</p>
                     <p className="text-xs text-civic-muted truncate">{u.email}</p>
                     <div className="mt-1">
                       <StatusBadge status={u.verificationStatus} />
                     </div>
                   </div>
-                  <div className="lg:col-span-2">
+                  <div className={isVendorRow ? 'lg:col-span-3' : 'lg:col-span-2'}>
                     <FieldLabel htmlFor={`role-${u.id}`}>Role</FieldLabel>
                     <Select
                       id={`role-${u.id}`}
@@ -233,39 +247,43 @@ export function GuardianUsersPage({ vendorsOnly = false }: { vendorsOnly?: boole
                       <option value="guardian">Guardian</option>
                     </Select>
                   </div>
-                  <div className="lg:col-span-2">
-                    <FieldLabel htmlFor={`ublk-${u.id}`}>Block</FieldLabel>
-                    <Select
-                      id={`ublk-${u.id}`}
-                      value={d.blockId}
-                      onChange={(e) =>
-                        setDrafts((p) => ({ ...p, [u.id]: { ...d, blockId: e.target.value } }))
-                      }
-                    >
-                      <option value="">Unassigned</option>
-                      {BLOCK_IDS.map((b) => (
-                        <option key={b} value={b}>Block {b}</option>
-                      ))}
-                    </Select>
-                  </div>
-                  <div className="lg:col-span-2">
-                    <FieldLabel htmlFor={`uhh-${u.id}`}>Household</FieldLabel>
-                    <Select
-                      id={`uhh-${u.id}`}
-                      value={d.householdId}
-                      onChange={(e) =>
-                        setDrafts((p) => ({ ...p, [u.id]: { ...d, householdId: e.target.value } }))
-                      }
-                    >
-                      <option value="">None</option>
-                      {households.map((h) => (
-                        <option key={h.id} value={h.id}>
-                          {h.label} (Block {h.blockId})
-                        </option>
-                      ))}
-                    </Select>
-                  </div>
-                  <div className="lg:col-span-2">
+                  {!isVendorRow && (
+                    <>
+                      <div className="lg:col-span-2">
+                        <FieldLabel htmlFor={`ublk-${u.id}`}>Block</FieldLabel>
+                        <Select
+                          id={`ublk-${u.id}`}
+                          value={d.blockId}
+                          onChange={(e) =>
+                            setDrafts((p) => ({ ...p, [u.id]: { ...d, blockId: e.target.value } }))
+                          }
+                        >
+                          <option value="">Unassigned</option>
+                          {BLOCK_IDS.map((b) => (
+                            <option key={b} value={b}>Block {b}</option>
+                          ))}
+                        </Select>
+                      </div>
+                      <div className="lg:col-span-2">
+                        <FieldLabel htmlFor={`uhh-${u.id}`}>Household</FieldLabel>
+                        <Select
+                          id={`uhh-${u.id}`}
+                          value={d.householdId}
+                          onChange={(e) =>
+                            setDrafts((p) => ({ ...p, [u.id]: { ...d, householdId: e.target.value } }))
+                          }
+                        >
+                          <option value="">None</option>
+                          {households.map((h) => (
+                            <option key={h.id} value={h.id}>
+                              {h.label} (Block {h.blockId})
+                            </option>
+                          ))}
+                        </Select>
+                      </div>
+                    </>
+                  )}
+                  <div className={isVendorRow ? 'lg:col-span-3' : 'lg:col-span-2'}>
                     <FieldLabel htmlFor={`ust-${u.id}`}>Status</FieldLabel>
                     <Select
                       id={`ust-${u.id}`}
@@ -290,20 +308,20 @@ export function GuardianUsersPage({ vendorsOnly = false }: { vendorsOnly?: boole
                     <Button
                       size="sm"
                       className="w-full"
-                      disabled={assignUser.isPending}
+                      disabled={isSavingThisRow}
                       onClick={() =>
                         assignUser.mutate({
                           userId: u.id,
                           input: {
                             role: d.role,
-                            blockId: (d.blockId || null) as BlockId | null,
-                            householdId: d.householdId || null,
+                            blockId: isVendorRow ? null : ((d.blockId || null) as BlockId | null),
+                            householdId: isVendorRow ? null : (d.householdId || null),
                             verificationStatus: d.verificationStatus,
                           },
                         })
                       }
                     >
-                      Save
+                      {isSavingThisRow ? <Loader2 className="w-4 h-4 animate-spin" /> : 'Save'}
                     </Button>
                   </div>
                 </div>
