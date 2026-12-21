@@ -324,11 +324,13 @@ def record_disbursement(
     project = _get_project_or_404(db, milestone.project_id)
     if user.verification_status != "verified":
         raise HTTPException(status_code=403, detail="Captain account must be verified.")
-    if milestone.status != "release_approved":
-        raise HTTPException(
-            status_code=409, detail=f"Milestone release must be approved before disbursement (currently '{milestone.status}')."
-        )
 
+    # Check the idempotency key BEFORE validating the milestone's current
+    # status. A client retrying a disbursement call it's unsure succeeded
+    # (timeout, dropped connection, etc.) must get back the original
+    # result — not a fresh 409 just because the first call already moved
+    # the milestone to 'settled'. Without this ordering, no disbursement
+    # call could ever be safely retried once it had actually gone through.
     key = idempotency_key or body.idempotency_key
     existing_entry = None
     if key:
@@ -342,6 +344,11 @@ def record_disbursement(
         db.refresh(project)
         return RecordDisbursementResultOut(
             entry=ledger_entry_out(existing_entry), milestone=milestone_out(milestone), project=project_out(project)
+        )
+
+    if milestone.status != "release_approved":
+        raise HTTPException(
+            status_code=409, detail=f"Milestone release must be approved before disbursement (currently '{milestone.status}')."
         )
 
     entry = LedgerEntryDB(
