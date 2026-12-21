@@ -41,6 +41,7 @@ def submit_registration(payload: RegisterRequestIn, db: Session = Depends(get_db
         business_name=payload.business_name,
         service_category=payload.service_category,
         experience=payload.experience,
+        password_hash=hash_password(payload.password),
         status="pending",
         created_at=now_iso(),
     )
@@ -78,7 +79,16 @@ def decide_registration(
                 detail="A block must be assigned to approve a resident registration.",
                 headers=None,
             )
-        temp_password = secrets.token_urlsafe(9)  # e.g. "k3f9sQ2mNcR" — easy enough to read aloud
+
+        if reg.password_hash:
+            password_hash = reg.password_hash
+            temp_password = None  # they set their own password at sign-up
+        else:
+            # Fallback for any registration submitted before this fix,
+            # which has no stored password hash.
+            temp_password = secrets.token_urlsafe(9)  # e.g. "k3f9sQ2mNcR" — easy enough to read aloud
+            password_hash = hash_password(temp_password)
+
         created_user = UserDB(
             name=reg.name,
             email=reg.email,
@@ -88,7 +98,7 @@ def decide_registration(
             verification_status="verified",
             business_name=reg.business_name,
             service_category=reg.service_category,
-            password_hash=hash_password(temp_password),
+            password_hash=password_hash,
             created_at=now_iso(),
         )
         db.add(created_user)
@@ -105,12 +115,16 @@ def decide_registration(
                 summary=f"Approved {reg.type} registration for {reg.name} ({reg.email})",
             )
         )
-        print("=" * 70)
-        print(f"[registration approved] {reg.email} can now log in with:")
-        print(f"        email:    {reg.email}")
-        print(f"        password: {temp_password}")
-        print("        (Share this with them directly — it is shown only once here.)")
-        print("=" * 70)
+
+        if temp_password:
+            print("=" * 70)
+            print(f"[registration approved] {reg.email} can now log in with:")
+            print(f"        email:    {reg.email}")
+            print(f"        password: {temp_password}")
+            print("        (Share this with them directly — it is shown only once here.)")
+            print("=" * 70)
+        else:
+            print(f"[registration approved] {reg.email} can now log in with the password they chose at sign-up.")
     else:
         reg.rejection_reason = payload.reason
         db.add(

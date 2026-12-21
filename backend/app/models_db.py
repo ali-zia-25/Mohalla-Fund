@@ -84,6 +84,7 @@ class RegistrationRequestDB(Base):
     decided_at = Column(String, nullable=True)
     decided_by = Column(String, nullable=True)
     resulting_user_id = Column(String, nullable=True)
+    password_hash = Column(String, nullable=True)
 
 
 class AuditEventDB(Base):
