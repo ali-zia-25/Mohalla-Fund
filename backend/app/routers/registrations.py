@@ -30,6 +30,17 @@ def submit_registration(payload: RegisterRequestIn, db: Session = Depends(get_db
     if existing_user:
         raise HTTPException(status_code=409, detail="An account with this email already exists.")
 
+    existing_pending = (
+        db.query(RegistrationRequestDB)
+        .filter(RegistrationRequestDB.email == payload.email, RegistrationRequestDB.status == "pending")
+        .first()
+    )
+    if existing_pending:
+        raise HTTPException(
+            status_code=409,
+            detail="A registration request with this email is already pending Guardian review.",
+        )
+
     row = RegistrationRequestDB(
         type=payload.type,
         name=payload.name,
@@ -64,10 +75,6 @@ def decide_registration(
     if reg.status != "pending":
         raise HTTPException(status_code=409, detail="This registration has already been decided.")
 
-    reg.status = payload.status
-    reg.decided_at = now_iso()
-    reg.decided_by = guardian.id
-
     created_user = None
     temp_password = None
 
@@ -78,6 +85,17 @@ def decide_registration(
                 status_code=422,
                 detail="A block must be assigned to approve a resident registration.",
                 headers=None,
+            )
+
+        # Defensive re-check: two pending registrations could have been
+        # submitted with the same email before this fix, or (in theory)
+        # approved in quick succession. Never create a second account
+        # for an email that already has one.
+        existing_user = db.query(UserDB).filter(UserDB.email == reg.email).first()
+        if existing_user:
+            raise HTTPException(
+                status_code=409,
+                detail="An account with this email already exists; this request cannot be approved as-is.",
             )
 
         if reg.password_hash:
@@ -103,6 +121,10 @@ def decide_registration(
         )
         db.add(created_user)
         db.flush()  # get created_user.id before committing
+
+        reg.status = payload.status
+        reg.decided_at = now_iso()
+        reg.decided_by = guardian.id
         reg.resulting_user_id = created_user.id
 
         db.add(
@@ -126,6 +148,9 @@ def decide_registration(
         else:
             print(f"[registration approved] {reg.email} can now log in with the password they chose at sign-up.")
     else:
+        reg.status = payload.status
+        reg.decided_at = now_iso()
+        reg.decided_by = guardian.id
         reg.rejection_reason = payload.reason
         db.add(
             AuditEventDB(
